@@ -1,5 +1,6 @@
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
 import type { User } from "../../drizzle/schema";
+import { getPasswordAdminUser } from "./adminAuth";
 import { sdk } from "./sdk";
 
 export type TrpcContext = {
@@ -15,9 +16,19 @@ export async function createContext(
 
   try {
     user = await sdk.authenticateRequest(opts.req);
-  } catch (error) {
+  } catch {
     // Authentication is optional for public procedures.
     user = null;
+  }
+
+  // Vercel-compatible password admin session (used when Manus OAuth is not
+  // configured for this deployment).
+  if (!user) {
+    try {
+      user = await getPasswordAdminUser(opts.req);
+    } catch {
+      user = null;
+    }
   }
 
   return {

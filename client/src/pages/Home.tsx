@@ -37,8 +37,8 @@ export default function Home() {
   const [galleryFilter, setGalleryFilter] = useState("all");
   const [gallerySlideIndex, setGallerySlideIndex] = useState(0);
   const [lightbox, setLightbox] = useState<typeof gallery[number] | null>(null);
-  const [formSent, setFormSent] = useState(false);
-  const [reviewSent, setReviewSent] = useState(false);
+  const [enquiryStatus, setEnquiryStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [reviewStatus, setReviewStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [reviewIndex, setReviewIndex] = useState(0);
   const [currentDay, setCurrentDay] = useState(0);
   const enquiryMutation = trpc.gym.createEnquiry.useMutation();
@@ -95,30 +95,42 @@ export default function Home() {
     void message;
   }
 
-  function submitEnquiry(event: FormEvent<HTMLFormElement>) {
+  async function submitEnquiry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    void enquiryMutation.mutateAsync({
-      fullName: String(form.get("name") ?? ""),
-      phone: String(form.get("phone") ?? ""),
-      email: String(form.get("email") ?? ""),
-      plan: String(form.get("plan") ?? ""),
-      message: String(form.get("message") ?? ""),
-    }).catch(() => undefined);
-    setFormSent(true);
-    event.currentTarget.reset();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setEnquiryStatus("sending");
+    try {
+      await enquiryMutation.mutateAsync({
+        fullName: String(form.get("name") ?? ""),
+        phone: String(form.get("phone") ?? ""),
+        email: String(form.get("email") ?? ""),
+        plan: String(form.get("plan") ?? ""),
+        message: String(form.get("message") ?? ""),
+      });
+      formElement.reset();
+      setEnquiryStatus("sent");
+    } catch {
+      setEnquiryStatus("error");
+    }
   }
 
-  function submitReview(event: FormEvent<HTMLFormElement>) {
+  async function submitReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    void feedbackMutation.mutateAsync({
-      name: String(form.get("name") ?? ""),
-      rating: Number(form.get("rating") ?? 5),
-      message: String(form.get("feedback") ?? ""),
-    }).catch(() => undefined);
-    setReviewSent(true);
-    event.currentTarget.reset();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setReviewStatus("sending");
+    try {
+      await feedbackMutation.mutateAsync({
+        name: String(form.get("name") ?? ""),
+        rating: Number(form.get("rating") ?? 5),
+        message: String(form.get("feedback") ?? ""),
+      });
+      formElement.reset();
+      setReviewStatus("sent");
+    } catch {
+      setReviewStatus("error");
+    }
   }
 
   return <div className="site-shell" id="top">
@@ -161,11 +173,11 @@ export default function Home() {
 
       <section className="section review-section"><div className="wrap review-layout"><div><p className="eyebrow">05 / Member voice</p><h2>Earn your<br /><span>own quote.</span></h2><p className="section-intro">Reviews are submitted for admin approval before they appear publicly. No fake testimonials.</p><button className="button button--outline" onClick={() => scrollToId("review-form")}>Leave feedback <ArrowUpRight size={17} /></button></div><div className="review-card"><Quote className="quote-mark" size={42} /><p>{reviews[reviewIndex].quote}</p><div className="review-meta"><strong>{reviews[reviewIndex].name}</strong><span>{reviews[reviewIndex].role}</span></div><div className="review-controls"><button onClick={() => setReviewIndex((reviewIndex + 2) % 3)} aria-label="Previous review"><ChevronLeft /></button><span>0{reviewIndex + 1} / 03</span><button onClick={() => setReviewIndex((reviewIndex + 1) % 3)} aria-label="Next review"><ChevronRight /></button></div></div></div></section>
 
-      <section className="section contact-section wrap" id="contact"><div className="section-heading"><p className="eyebrow">06 / Start here</p><h2>Make the<br /><span>first move.</span></h2></div><div className="contact-grid"><form className="form-card" onSubmit={submitEnquiry}><div className="form-title"><span>Membership enquiry</span><small>We will get back to you with live plans and prices.</small></div><label>Full name<input name="name" required placeholder="Your name" /></label><div className="form-row"><label>Mobile number<input name="phone" required placeholder="+91" /></label><label>Email <small>(optional)</small><input name="email" type="email" placeholder="you@example.com" /></label></div><label>Interested in<select name="plan" defaultValue="Monthly"><option>Monthly membership</option><option>Quarterly membership</option><option>Half-yearly membership</option><option>Annual membership</option><option>Personal training</option><option>Student membership</option><option>Just exploring</option></select></label><label>Message<textarea name="message" placeholder="Tell us what you are working toward" rows={4} /></label><label className="consent"><input type="checkbox" required /> <span>I agree to be contacted about my enquiry.</span></label><button className="button button--red" type="submit">Send enquiry <ArrowUpRight size={17} /></button>{formSent && <p className="success-message">Thanks — your enquiry is captured. The gym team can now follow up with the live menu.</p>}</form><div className="contact-aside"><div className="info-card"><MapPin size={20} /><div><span>Find us</span><p>1/376/55, Sai Ratna Arcade,<br />New Santoshnagar, Santosh Nagar,<br />Hyderabad, Telangana 500059</p><a href="https://maps.app.goo.gl/D2XMsUkEp1yGhn4m6" target="_blank" rel="noreferrer">Open in Google Maps <ArrowUpRight size={14} /></a></div></div><div className="info-card"><Clock3 size={20} /><div><span>Provisional hours</span><p>Monday – Saturday / 6 AM – 11 PM<br />Sunday / Confirm with management</p><strong className="status"><i /> {currentDay === 6 ? "Check before visiting" : "Hours currently provisional"}</strong></div></div><div className="qr-card"><div><span>Digital menu</span><h3>Scan to explore<br />our plans.</h3><p>QR-ready for reception and tables.</p></div><img src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(typeof window === "undefined" ? "https://igymholic.com/#plans" : `${window.location.origin}/#plans`)}`} alt="QR code for gym plans" /></div></div></div></section>
+      <section className="section contact-section wrap" id="contact"><div className="section-heading"><p className="eyebrow">06 / Start here</p><h2>Make the<br /><span>first move.</span></h2></div><div className="contact-grid"><form className="form-card" onSubmit={submitEnquiry}><div className="form-title"><span>Membership enquiry</span><small>We will get back to you with live plans and prices.</small></div><label>Full name<input name="name" required placeholder="Your name" /></label><div className="form-row"><label>Mobile number<input name="phone" required placeholder="+91" /></label><label>Email <small>(optional)</small><input name="email" type="email" placeholder="you@example.com" /></label></div><label>Interested in<select name="plan" defaultValue="Monthly"><option>Monthly membership</option><option>Quarterly membership</option><option>Half-yearly membership</option><option>Annual membership</option><option>Personal training</option><option>Student membership</option><option>Just exploring</option></select></label><label>Message<textarea name="message" placeholder="Tell us what you are working toward" rows={4} /></label><label className="consent"><input type="checkbox" required /> <span>I agree to be contacted about my enquiry.</span></label><button className="button button--red" type="submit" disabled={enquiryStatus === "sending"}>{enquiryStatus === "sending" ? "Sending..." : "Send enquiry"} <ArrowUpRight size={17} /></button>{enquiryStatus === "sent" && <p className="success-message">Thanks — your enquiry is captured. The gym team can now follow up with the live menu.</p>}{enquiryStatus === "error" && <p className="error-message">We couldn't send your enquiry right now. Please try again in a moment.</p>}</form><div className="contact-aside"><div className="info-card"><MapPin size={20} /><div><span>Find us</span><p>1/376/55, Sai Ratna Arcade,<br />New Santoshnagar, Santosh Nagar,<br />Hyderabad, Telangana 500059</p><a href="https://maps.app.goo.gl/D2XMsUkEp1yGhn4m6" target="_blank" rel="noreferrer">Open in Google Maps <ArrowUpRight size={14} /></a></div></div><div className="info-card"><Clock3 size={20} /><div><span>Provisional hours</span><p>Monday – Saturday / 6 AM – 11 PM<br />Sunday / Confirm with management</p><strong className="status"><i /> {currentDay === 6 ? "Check before visiting" : "Hours currently provisional"}</strong></div></div><div className="qr-card"><div><span>Digital menu</span><h3>Scan to explore<br />our plans.</h3><p>QR-ready for reception and tables.</p></div><img src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(typeof window === "undefined" ? "https://igymholic.com/#plans" : `${window.location.origin}/#plans`)}`} alt="QR code for gym plans" /></div></div></div></section>
 
       <section className="section hours-section"><div className="wrap hours-layout"><div><p className="eyebrow">07 / Keep the rhythm</p><h2>Open when<br /><span>you are.</span></h2></div><div className="hours-list">{hours.map((row, index) => { const [day, time] = row.split("|"); return <div className={index === currentDay ? "hours-row hours-row--today" : "hours-row"} key={day}><span>{day}{index === currentDay && <em>Today</em>}</span><strong>{time}</strong></div>; })}</div></div></section>
 
-      <section className="section review-form-section wrap" id="review-form"><div className="review-form-inner"><div><p className="eyebrow">Your experience</p><h2>Leave a<br /><span>mark.</span></h2><p>Tell the next person what the floor feels like. Your feedback is reviewed by the admin before publication.</p></div><form className="form-card form-card--small" onSubmit={submitReview}><label>Name<input name="name" required placeholder="Your name" /></label><label>Rating<select name="rating" defaultValue="5"><option value="5">5 / Excellent</option><option value="4">4 / Strong</option><option value="3">3 / Good</option><option value="2">2 / Needs work</option><option value="1">1 / Honest start</option></select></label><label>Feedback<textarea name="feedback" required rows={4} placeholder="What did you notice?" /></label><button className="button button--outline" type="submit">Submit for approval <ArrowUpRight size={17} /></button>{reviewSent && <p className="success-message">Received — your feedback is waiting for admin approval.</p>}</form></div></section>
+      <section className="section review-form-section wrap" id="review-form"><div className="review-form-inner"><div><p className="eyebrow">Your experience</p><h2>Leave a<br /><span>mark.</span></h2><p>Tell the next person what the floor feels like. Your feedback is reviewed by the admin before publication.</p></div><form className="form-card form-card--small" onSubmit={submitReview}><label>Name<input name="name" required placeholder="Your name" /></label><label>Rating<select name="rating" defaultValue="5"><option value="5">5 / Excellent</option><option value="4">4 / Strong</option><option value="3">3 / Good</option><option value="2">2 / Needs work</option><option value="1">1 / Honest start</option></select></label><label>Feedback<textarea name="feedback" required rows={4} placeholder="What did you notice?" /></label><button className="button button--outline" type="submit" disabled={reviewStatus === "sending"}>{reviewStatus === "sending" ? "Submitting..." : "Submit for approval"} <ArrowUpRight size={17} /></button>{reviewStatus === "sent" && <p className="success-message">Received — your feedback is waiting for admin approval.</p>}{reviewStatus === "error" && <p className="error-message">We couldn't send your feedback right now. Please try again in a moment.</p>}</form></div></section>
     </main>
 
     <footer className="site-footer"><div className="wrap footer-top"><Wordmark /><p>BUILD YOUR BODY.<br />MASTER YOUR MIND.</p><div className="footer-links"><a href="#about">About</a><a href="#plans">Memberships</a><a href="#gallery">Gallery</a><a href="/admin">Admin</a></div><div className="socials"><a href="#contact" aria-label="Instagram"><Instagram size={18} /></a><a href="#contact" aria-label="WhatsApp"><MessageCircle size={18} /></a></div></div><div className="wrap footer-bottom"><span>© {new Date().getFullYear()} I GYMHOLIC 2.0</span><span>Privacy / Terms / Owner-managed content</span></div></footer>
